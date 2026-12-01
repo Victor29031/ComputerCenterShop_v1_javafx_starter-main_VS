@@ -117,9 +117,22 @@ public class ProductDaoImplJDBC implements ProductDao {
 
 	@Override
 	public int deleteProduct(String name) throws SQLException {
-		// TODO RA2-ISSUE-06: eliminar per nom i comprovar files afectades.
-		throw pending("RA2-ISSUE-06 pendent: implementa eliminacio controlada.");
+		String sql = "DELETE FROM products WHERE name = ?";
+
+		try (PreparedStatement ps = requireConnection().prepareStatement(sql)) {
+			ps.setString(1, name);
+			return ps.executeUpdate();
+		} catch (SQLException e) {
+			// SQLState 23xxx = violació d'integritat (FK de inventory_history)
+			if (e.getSQLState() != null && e.getSQLState().startsWith("23")) {
+				throw new SQLException("No es pot eliminar '" + name
+						+ "': el producte té historial d'inventari associat (restricció de clau forana).",
+						e.getSQLState(), e);
+			}
+			throw e;
+		}
 	}
+
 
 	@Override
 	public void registerStockChange(String name, int unitsToAdd) throws SQLException {
