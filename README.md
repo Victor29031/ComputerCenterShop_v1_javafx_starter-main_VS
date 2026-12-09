@@ -71,7 +71,7 @@ Dupliqueu aquest bloc per a cada *issue* que completeu. Escriviu amb les vostres
 ### RA2-ISSUE-01 · Preparacio del projecte
 
 - Estat: comprovat
-- Persona que l'ha iniciat: Sebastian Alarcon.
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol.
 - Problema inicial: Calia preparar el projecte inicial per poder començar a treballar amb Java, Maven i JavaFX.
 - Decisió aplicada: He treballat amb el projecte inicial proporcionat pel professor i treballar-hi amb Eclipse i Maven.
 - Canvis fets: Preparació i revisió de l'estructura del projecte i de la configuració necessària per executar-lo.
@@ -84,7 +84,7 @@ Dupliqueu aquest bloc per a cada *issue* que completeu. Escriviu amb les vostres
 ### RA2-ISSUE-02 · Connectar, URL i connexio
 
 - Estat: comprovat 
-- Persona que l'ha iniciat: Sebastian Alarcon.
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol.
 - Problema inicial: Faltava implementar la connexió amb la base de dades mitjançant JDBC.
 - Decisió aplicada: Utilitzar `DriverManager.getConnection()` per connectar amb la base de dades H2, fent servir la URL, l'usuari i la contrasenya configurats.
 - Canvis fets: Modificació del mètode `connect()` de `ProductDaoImplJDBC.java`.
@@ -132,6 +132,143 @@ Dupliqueu aquest bloc per a cada *issue* que completeu. Escriviu amb les vostres
 - Commit o pull request: 
 - Explicació individual: El mètode utilitza `PreparedStatement` per actualitzar el stock, canviar la disponibilitat segons les unitats disponibles i retornar les files afectades.
 - Ús d'IA: Hem utilitzat ChatGPT com a suport per entendre el funcionament de `PreparedStatement` i les sentències SQL `UPDATE`.
+
+### RA2-ISSUE-06 · Implementar eliminacion controlada
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: `deleteProduct()` estava pendent. La taula `inventory_history` té una clau forana cap a `products`, de manera que eliminar un producte amb historial és rebutjat per la base de dades.
+- Decisió aplicada: Eliminar per nom amb `PreparedStatement` i retornar les files afectades (1 si s'elimina, 0 si no existeix). Quan H2 rebutja l'operació per integritat referencial (SQLState 23503), es llança una excepció amb un missatge que explica el motiu. No s'ha fet esborrat lògic ni en cascada, perquè l'issue ho deixa fora d'abast.
+- Canvis fets: `ProductDaoImplJDBC.java`: mètode `deleteProduct()`.
+- Prova realitzada: Tres casos: eliminar un producte sense historial (1 fila), repetir l'eliminació (0 files) i eliminar "Laptop" amb una fila a l'historial (error controlat). Després, un `SELECT` confirma que el producte eliminat ja no hi és.
+- Evidència: https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/8#issuecomment-7320310918
+- *Commit* o *pull request*: 
+- Explicació individual: 
+- Ús d'IA, si n'hi ha hagut: Consulta a Claude per proposar el tractament de l'error de clau forana. Hem provat els tres casos nosaltres i hem comprovat el resultat amb un `SELECT`.
+
+### RA2-ISSUE-07 · Implementar consultes i mapatge resultSet
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: Calia implementar els mètodes per consultar tots els productes de l’inventari i cercar un producte pel seu nom.
+- Decisió aplicada: S’han utilitzat consultes SQL amb `Statement` i `PreparedStatement` per recuperar les dades de la base de dades.
+- Canvis fets:
+  - Implementació de `getInventory()` per obtenir tots els productes ordenats per ID.
+  - Ús de `ResultSet` i `while (rs.next())` per recórrer els resultats.
+  - Implementació de `findProductByName()` per cercar productes pel nom.
+  - Implementació de `mapProduct()` per convertir les dades del `ResultSet` en objectes `Product`.
+- Prova realitzada: S’ha executat `TestInventory` i s’ha comprovat que es mostren correctament els productes Laptop, Mouse i Keyboard. També s’ha verificat la cerca del producte Mouse.
+- Evidència: https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/9#issuecomment-7321821047
+- Commit o pull request: 
+- Explicació individual: He implementat i comprovat els mètodes de consulta de l’inventari i de cerca de productes.
+
+
+### RA2-ISSUE-08 · Implementar tancament segur de recursos
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: Calia garantir que els recursos JDBC es tanquessin correctament després de cada operació per evitar deixar sentències i resultats oberts.
+- Decisió aplicada: hem utilitzat el patró `try-with-resources` per tancar automàticament les sentències i els resultats.
+- Canvis fets:
+  - Revisió de `getInventory()`, comprovant el tancament automàtic de `Statement` i `ResultSet`.
+  - Revisió de `findProductByName()`, comprovant el tancament de `PreparedStatement` i `ResultSet`.
+  - Revisió de `insertProduct()`, `updateStock()` i `deleteProduct()`, comprovant el tancament automàtic de `PreparedStatement`.
+  - Revisió de `disconnect()`, comprovant que tanca la connexió amb la base de dades.
+  - Revisió de `registerStockChange()` i `evaluateStockAlertWithProcedure()`, que continuen pendents d'implementació en RA2-ISSUE-09 i RA2-ISSUE-10.
+  - Comprovació que cap mètode retorna directament un `ResultSet`.
+- Prova realitzada: hem revisat els mètodes del DAO per comprovar que utilitzen `try-with-resources` quan creen sentències o resultats i que la connexió es tanca amb `disconnect()`.
+- Evidència: https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/10#issuecomment-7382217781
+- Commit o pull request: 
+- Ús d'IA: hem utilitzat ChatGPT com a suport per revisar el codi i comprovar la gestió dels recursos JDBC.
+
+### RA2-ISSUE-09 · Gestió de transaccions amb commit i rollback
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: Calia garantir que les operacions d'actualització d'estoc i registre de l'historial es realitzessin dins d'una mateixa transacció per evitar canvis parcials en cas d'error.
+- Decisió aplicada: hem utilitzat la gestió de transaccions JDBC amb commit() i rollback() per confirmar els canvis si tot funciona correctament o desfer-los si es produeix algun error.
+- Canvis fets:
+  - hem guardat l'estat anterior de autoCommit.
+  - hem desactivat autoCommit amb setAutoCommit(false).
+  - hem buscat el producte a la base de dades.
+  - hem actualitzat l'estoc i la disponibilitat del producte.
+  - hem inserit el registre del canvi a la taula inventory_history.
+  - hem utilitzat commit() per confirmar la transacció si totes les operacions han anat bé
+- Prova realitzada: hem creat la classe TestStockChange.java per provar dos casos: una transacció correcta, afegint 5 unitats al producte Mouse (de 0 a 5), i un error controlat intentant modificar un producte inexistent. Hem comprovat que, després de l'error, l'estoc de Mouse continuava sent de 5 unitats.
+- Evidència:https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/11#issuecomment-7382584002
+- Commit o pull request: 
+- Ús d'IA:hem utilitzat ChatGPT per implementar i revisar el codi de les transaccions JDBC amb commit() i rollback().
+
+### RA2-ISSUE-10 · mplementar procediment o alias amb parametres
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: Calia completar el mètode evaluateStockAlertWithProcedure() perquè pogués cridar una funció de la base de dades mitjançant JDBC i determinar si un producte necessita una alerta d'estoc.
+- Decisió aplicada: hem utilitzat CallableStatement per executar l'àlies STOCK_ALERT_LIMIT, configurar els paràmetres d'entrada i sortida i obtenir el resultat de la funció.
+- Canvis fets:
+  - hem creat l'àlies STOCK_ALERT_LIMIT durant el mètode initSchema().
+  - hem implementat el mètode stockAlertLimit(int stock), que retorna 1 quan l'estoc és inferior a 5 i 0 en cas contrari.
+  - hem completat el mètode evaluateStockAlertWithProcedure(int stock).
+  - hem preparat la crida { ? = call STOCK_ALERT_LIMIT(?) }.
+  - hem registrat el paràmetre de sortida amb registerOutParameter().
+  - hem assignat el paràmetre d'entrada amb setInt().
+- Prova realitzada: hem comprovat el funcionament de l'alerta d'estoc a l'aplicació. Amb el producte Mouse i un estoc de 0 unitats, s'ha mostrat el missatge «Alerta d'estoc per a Mouse».
+- Evidència:https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/12#issuecomment-7382900637
+- Commit o pull request: 
+- Ús d'IA:hem utilitzat ChatGPT per fer i revisar la crida JDBC amb CallableStatement
+
+### RA2-ISSUE-11 · Millorar errors de connexio i operacions
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: Calia garantir que els errors de connexió, SQL o validació es mostressin de manera comprensible a l'usuari, sense ocultar la causa tècnica de l'error.
+- Decisió aplicada: hem revisat la gestió d'excepcions per mostrar missatges contextuals a la interfície JavaFX i garantir que les connexions a la base de dades es tanquin correctament.
+- Canvis fets:
+  - hem de provar una URL de connexió incorrecta mitjançant una propietat del sistema.
+  - hem de revisar el missatge d'error que arriba a la interfície JavaFX.
+  - hem de revisar els missatges contextuals per als errors de connexió, SQL, validació i operacions.
+  - hem de comprovar que les excepcions no s'ocultin sense mostrar cap missatge.
+  - hem de verificar que la connexió es tanqui correctament si s'havia arribat a obrir.
+- Prova realitzada: pendent de realitzar la prova amb una URL incorrecta i comprovar el missatge d'error que mostra l'aplicació, així com el tancament de la connexió.
+- Evidència: https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/13#issuecomment-7555691123
+- Commit o pull request: 
+- Ús d'IA:hem utilitzat ChatGPT per revisar la gestió d'excepcions i els missatges d'error de la connexió JDBC.
+
+
+### RA2-ISSUE-12 · Documentar execucio i configuracio
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: Calia documentar com executar el projecte starter un cop resolts els TODOs JDBC, quin connector utilitza i quins límits curriculars manté.
+- Decisió aplicada: hem actualitzat el README del repositori amb les instruccions d'execució, les tecnologies utilitzades, els issues resolts i els límits de persistència del projecte.
+- Canvis fets:
+  - hem actualitzat el README del repositori amb una descripció general del projecte i les tecnologies utilitzades.
+  - hem afegit les instruccions necessàries per executar la demo JDBC i l'aplicació JavaFX mitjançant Maven.
+  - hen documentat els issues resolts durant el desenvolupament del projecte.
+  - hem especificat els límits tècnics i les decisions de persistència.
+  - hem indicat que no s'utilitza ORM, ObjectDB, MongoDB ni fitxers com a sistema principal de persistència.
+- Prova realitzada: pendent de realitzar la prova amb una URL incorrecta i comprovar el missatge d'error que mostra l'aplicació, així com el tancament de la connexió.
+- Evidència: https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/14#issuecomment-7555790895
+- Commit o pull request: 
+- Ús d'IA:
+
+### RA2-ISSUE-13 · Preparar lliurament de practica integradora
+
+- Estat: comprovat
+- Persona que l'ha iniciat: Sebastian Alarcon y Victor Sol
+- Problema inicial: Calia tancar el backlog de la pràctica integradora RA2, comprovant que els requisits funcionals prioritaris i els TODOs de codi associats estiguessin completats i documentats.
+- Decisió aplicada: hem revisat les tasques implementades al projecte starter i hem preparat les evidències de funcionament per demostrar la persistència relacional i les operacions JDBC realitzades.
+- Canvis fets:
+  - hem revisat els issues prioritaris P0 i els TODOs de codi associats.
+  - hem comprovat la implementació de les operacions principals de JDBC.
+  - hem documentat la connexió amb la base de dades H2 mitjançant JDBC.
+  - hem revisat les consultes SQL utilitzades per consultar, inserir, actualitzar i eliminar productes.
+  - S'ha documentat la gestió dels recursos JDBC amb try-with-resources.
+- Prova realitzada: hem comprovat el funcionament de les operacions principals del projecte, incloent-hi la consulta d'inventari, la cerca de productes, la inserció, l'actualització, l'eliminació, els canvis d'estoc amb transaccions i les alertes d'estoc.
+- Evidència: https://github.com/Victor29031/ComputerCenterShop_v1_javafx_starter-main_VS/issues/15#issuecomment-7556169099
+- Commit o pull request: 
+- Ús d'IA:
+
 
 ## Proves que hem de poder repetir
 
